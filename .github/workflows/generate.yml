@@ -1,0 +1,51 @@
+name: Generate Hommie video
+
+# Path A: free Hugging Face generation. Runs once a day (before the
+# morning post) plus manual dispatch. Generates one video from
+# prompts.json, queues it in queue.json, commits both back so the
+# posting workflow (post.yml) publishes it.
+# Needs repo secret HF_TOKEN (free: huggingface.co/settings/tokens).
+# Optional secrets/vars: HF_VIDEO_MODEL, HF_IMAGE_MODEL.
+on:
+  schedule:
+    - cron: "0 13 * * *"    # 08:00 EST, before 09:35 post
+  workflow_dispatch: {}      # manual "Run workflow" button
+
+permissions:
+  contents: write            # commit queue.json/prompts.json/videos back
+
+concurrency:
+  group: hommie-generate
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies + ffmpeg
+        run: |
+          pip install -r requirements.txt
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Generate next video (Hugging Face)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_VIDEO_MODEL: ${{ vars.HF_VIDEO_MODEL }}
+          HF_IMAGE_MODEL: ${{ vars.HF_IMAGE_MODEL }}
+        run: python generate.py --live
+
+      - name: Commit queue + video
+        run: |
+          if [[ -n "$(git status --porcelain queue.json prompts.json videos/)" ]]; then
+            git config user.name "hommie-bot"
+            git config user.email "hommie-bot@users.noreply.github.com"
+            git add queue.json prompts.json videos/
+            git commit -m "generate: queue new Hommie video [skip ci]"
+            git push
+          fi
