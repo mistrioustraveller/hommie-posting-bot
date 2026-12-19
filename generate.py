@@ -7,12 +7,18 @@ vertical MP4, drops it in videos/, and appends it to queue.json so
 bot.py publishes it on schedule.
 
 How generation works:
-  1. Try Hugging Face Inference API text-to-video
-     (env HF_VIDEO_MODEL, default Wan-AI/Wan2.1-T2V-1.3B).
-  2. If that model is unavailable / rate-limited / errors, fall back to
-     Hugging Face text-to-image (env HF_IMAGE_MODEL) and build a
-     720x1280 MP4 locally with ffmpeg: slow zoom + caption overlay +
-     silent audio track (platforms prefer an audio stream).
+  1. Primary path: Hugging Face text-to-image (env HF_IMAGE_MODEL,
+     default stabilityai/stable-diffusion-3-medium-diffusers — as of
+     2026-12-19 the ONLY text-to-image model served by the
+     hf-inference provider; FLUX.1-schnell was deprecated there, 410)
+     and build a 720x1280 MP4 locally with ffmpeg: slow zoom +
+     caption overlay + silent audio track.
+  2. Optional: if env HF_VIDEO_MODEL is set, text-to-video is tried
+     first. The hf-inference provider serves NO text-to-video models
+     (Wan2.1-T2V-1.3B: "Model not supported by provider
+     hf-inference"); video models live on third-party providers
+     (fal-ai, wavespeed, replicate) with different API shapes, so
+     there is no video-model default.
 
 Safety:
   * --dry-run is the DEFAULT. Nothing is generated or queued unless
@@ -46,8 +52,12 @@ QUEUE_FILE = BASE / "queue.json"
 VIDEOS_DIR = BASE / "videos"
 
 DEFAULT_HF_API_BASE = "https://router.huggingface.co/hf-inference/models"
-DEFAULT_VIDEO_MODEL = "Wan-AI/Wan2.1-T2V-1.3B"
-DEFAULT_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell"
+# hf-inference serves no text-to-video model (verified 2026-12-19 via
+# Hub API); video generation is opt-in via HF_VIDEO_MODEL only.
+DEFAULT_VIDEO_MODEL = ""
+# Only text-to-image model on hf-inference as of 2026-12-19
+# (FLUX.1-schnell deprecated there, HTTP 410).
+DEFAULT_IMAGE_MODEL = "stabilityai/stable-diffusion-3-medium-diffusers"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -214,17 +224,18 @@ def generate(item: dict, token: str) -> Path:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        try:
-            log.info("Trying text-to-video model %s ...", video_model)
-            raw = hf_inference(video_model, item["prompt"], token)
-            src = tmp / "raw.mp4"
-            src.write_bytes(raw)
-            normalize_video(src, caption, out)
-            log.info("Video model succeeded -> %s", out.name)
-            return out
-        except Exception as exc:
-            log.warning("Text-to-video unavailable (%s); "
-                        "falling back to text-to-image + ffmpeg", exc)
+        if video_model:
+            try:
+                log.info("Trying text-to-video model %s ...", video_model)
+                raw = hf_inference(video_model, item["prompt"], token)
+                src = tmp / "raw.mp4"
+                src.write_bytes(raw)
+                normalize_video(src, caption, out)
+                log.info("Video model succeeded -> %s", out.name)
+                return out
+            except Exception as exc:
+                log.warning("Text-to-video unavailable (%s); "
+                            "falling back to text-to-image + ffmpeg", exc)
         log.info("Trying text-to-image model %s ...", image_model)
         raw = hf_inference(image_model, item["prompt"], token, timeout=300)
         img = tmp / "frame.png"
@@ -272,8 +283,8 @@ def main() -> int:
     video_model = env("HF_VIDEO_MODEL") or DEFAULT_VIDEO_MODEL
     image_model = env("HF_IMAGE_MODEL") or DEFAULT_IMAGE_MODEL
     log.info("Next prompt: %s", item["title"])
-    log.info("Video model: %s | fallback image model: %s",
-             video_model, image_model)
+    log.info("Image model: %s | video model: %s",
+             image_model, video_model or "(none — image+zoom path)")
 
     if not args.live:
         log.info("DRY-RUN: would generate videos/%s-%s.mp4 and queue it. "

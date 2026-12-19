@@ -210,11 +210,16 @@ The bot can also *create* a video each day, free, from story prompts:
    into the video, `caption` + `tags` for posting. Add stories any
    time; used ones are marked `"used": true` so they don't repeat.
 4. `.github/workflows/generate.yml` runs daily at 08:00 EST (and via
-   the manual "Run workflow" button): it calls the Hugging Face
-   Inference API text-to-video model (`HF_VIDEO_MODEL`, default
-   `Wan-AI/Wan2.1-T2V-1.3B`), and if that model is unavailable or
-   rate-limited, falls back to text-to-image (`HF_IMAGE_MODEL`,
-   default FLUX.1-schnell) + ffmpeg slow-zoom with caption overlay.
+   the manual "Run workflow" button): it generates an image with the
+   Hugging Face text-to-image model (`HF_IMAGE_MODEL`, default
+   `stabilityai/stable-diffusion-3-medium-diffusers` — as of
+   2026-12-19 the only text-to-image model served by the
+   `hf-inference` provider; FLUX.1-schnell was deprecated there with
+   HTTP 410, and hf-inference serves no text-to-video models at all,
+   so Wan2.1-T2V-1.3B is not supported there) and builds the MP4
+   with ffmpeg slow-zoom + caption overlay. Text-to-video is opt-in
+   only: set `HF_VIDEO_MODEL` to a model your provider route serves
+   and it is tried first, falling back to image+zoom on any error.
    The MP4 lands in `videos/`, gets appended to `queue.json`, and
    `post.yml` publishes it. Test locally with
    `python generate.py --dry-run` (default, no token needed) or
