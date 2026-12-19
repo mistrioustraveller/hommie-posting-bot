@@ -195,11 +195,54 @@ pinging, which Hugging Face may throttle — not recommended.)
 
 ---
 
+## Video generation — two paths
+
+### Path A: free auto-generation with Hugging Face (`generate.py`)
+
+The bot can also *create* a video each day, free, from story prompts:
+
+1. Create a free Hugging Face account, then a token at
+   https://huggingface.co/settings/tokens (Read token is enough).
+2. Add it to the GitHub repo as secret `HF_TOKEN`
+   (Settings → Secrets and variables → Actions).
+3. Edit `prompts.json` — each entry is one story: `title`, visual
+   `prompt` (English works best for the models), `overlay` text burned
+   into the video, `caption` + `tags` for posting. Add stories any
+   time; used ones are marked `"used": true` so they don't repeat.
+4. `.github/workflows/generate.yml` runs daily at 08:00 EST (and via
+   the manual "Run workflow" button): it calls the Hugging Face
+   Inference API text-to-video model (`HF_VIDEO_MODEL`, default
+   `Wan-AI/Wan2.1-T2V-1.3B`), and if that model is unavailable or
+   rate-limited, falls back to text-to-image (`HF_IMAGE_MODEL`,
+   default FLUX.1-schnell) + ffmpeg slow-zoom with caption overlay.
+   The MP4 lands in `videos/`, gets appended to `queue.json`, and
+   `post.yml` publishes it. Test locally with
+   `python generate.py --dry-run` (default, no token needed) or
+   `python generate.py --self-test` (offline ffmpeg check).
+
+**Honest limits of Path A:** free HF inference is rate-limited and
+models appear/disappear or move behind paid endpoints without notice;
+generated clips are short, silent, and visibly below Muse-made videos
+(no native dialogue, no lip-sync, weaker realism). Treat it as a
+free filler/backup so the channel never goes dark — not a replacement
+for Path B quality.
+
+### Path B: Muse batch creation (best quality)
+
+Muse creates a batch of finished videos (native dialogue, realistic,
+Spanish-first winners), Orlando/Muse drops the MP4s into `videos/` and
+adds entries to `queue.json` (see §5), and the bot publishes them on
+schedule for free — no Muse tokens spent on posting days. Refill the
+queue weekly. This is the recommended main path; Path A covers gaps.
+
+---
+
 ## Honest limitations
 
-- **Video creation is NOT included.** The bot only uploads finished
-  MP4s. Creating videos still needs Muse (or you) — batch-create a
-  week of videos, queue them, and the bot posts free all week.
+- **Video creation:** Path A auto-generates free but lower-quality
+  clips (see limits above); best-quality videos still come from Muse
+  batches (Path B). TikTok AI Studio has no public API, so no bot can
+  generate inside it.
 - **No engagement-comment automation.** Auto-commenting on other
   people's videos violates YouTube/TikTok/Instagram terms and gets
   accounts flagged or banned (captchas, held comments, lockouts).
