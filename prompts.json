@@ -1,1 +1,47 @@
-{"prompts":[{"caption":"Etiqueté mi comida… y desapareció igual 😤 Hoboken. ¿A: candado en la nevera o B: le cobras? Vota 👇 Cuenta tu historia de roommate — las mejores se vuelven video. Comenta HISTORIA o TEST. #RoommateHorrorStory #Hoboken #JerseyCity #HistoriaReal #RoommateProblems","overlay":"Se comió mi comida otra vez","prompt":"Photorealistic vertical phone video, small Hoboken apartment kitchen at night, a Latina woman in her 30s opens an empty fridge holding a labeled meal-prep container lid, shocked and frustrated expression, warm kitchen light, realistic candid style, no text","tags":["roommate horror story","hoboken","jersey city","historia real","roommate problems"],"title":"Mi roommate se comió mi comida otra vez | Hoboken","used":false},{"caption":"9 days of dishes and he said 'I'll do them tomorrow' 🍽️ Jersey City. A: wash them yourself or B: put them on his bed? Vote 👇 Tell your roommate story — best ones become videos. Comment STORY or TEST. #RoommateHorrorStory #JerseyCity #Hoboken #RoommateProblems #ApartmentHunting","overlay":"9 days of dishes. NINE.","prompt":"Photorealistic vertical phone video, Jersey City apartment kitchen sink overflowing with dirty dishes, a young man in his 20s staring at the sink in disbelief holding a sponge, daylight from window, realistic candid style, no text","tags":["roommate horror story","jersey city","hoboken","roommate problems","apartment hunting"],"title":"Roommate Left Dishes for 9 Days | Jersey City","used":false},{"caption":"Fui a cobrar la renta y mi llave ya no abría 🔐 Jersey City. ¿A: llamas a la policía o B: hablas con el inquilino? Vota 👇 Cuenta tu historia — las mejores se vuelven video. Comenta HISTORIA o TEST. #RoommateHorrorStory #JerseyCity #Hoboken #Inquilinos #LandlordLife","overlay":"Cambió la cerradura sin avisar","prompt":"Photorealistic vertical phone video, apartment building hallway in Jersey City, a landlord in his 50s trying his key in a door that no longer fits, confused and angry, fluorescent hallway light, realistic candid style, no text","tags":["roommate horror story","jersey city","hoboken","inquilinos","landlord life"],"title":"El inquilino cambió la cerradura sin avisar | Jersey City","used":false}]}
+{
+  "prompts": [
+    {
+      "caption": "Etiqueté mi comida… y desapareció igual 😤 Hoboken. ¿A: candado en la nevera o B: le cobras? Vota 👇 Cuenta tu historia de roommate — las mejores se vuelven video. Comenta HISTORIA o TEST. #RoommateHorrorStory #Hoboken #JerseyCity #HistoriaReal #RoommateProblems",
+      "overlay": "Se comió mi comida otra vez",
+      "prompt": "Photorealistic vertical phone video, small Hoboken apartment kitchen at night, a Latina woman in her 30s opens an empty fridge holding a labeled meal-prep container lid, shocked and frustrated expression, warm kitchen light, realistic candid style, no text",
+      "tags": [
+        "roommate horror story",
+        "hoboken",
+        "jersey city",
+        "historia real",
+        "roommate problems"
+      ],
+      "title": "Mi roommate se comió mi comida otra vez | Hoboken",
+      "used": true,
+      "generated_file": "videos/2026-12-19-mi-roommate-se-comi-mi-comida-otra-vez-h.mp4"
+    },
+    {
+      "caption": "9 days of dishes and he said 'I'll do them tomorrow' 🍽️ Jersey City. A: wash them yourself or B: put them on his bed? Vote 👇 Tell your roommate story — best ones become videos. Comment STORY or TEST. #RoommateHorrorStory #JerseyCity #Hoboken #RoommateProblems #ApartmentHunting",
+      "overlay": "9 days of dishes. NINE.",
+      "prompt": "Photorealistic vertical phone video, Jersey City apartment kitchen sink overflowing with dirty dishes, a young man in his 20s staring at the sink in disbelief holding a sponge, daylight from window, realistic candid style, no text",
+      "tags": [
+        "roommate horror story",
+        "jersey city",
+        "hoboken",
+        "roommate problems",
+        "apartment hunting"
+      ],
+      "title": "Roommate Left Dishes for 9 Days | Jersey City",
+      "used": false
+    },
+    {
+      "caption": "Fui a cobrar la renta y mi llave ya no abría 🔐 Jersey City. ¿A: llamas a la policía o B: hablas con el inquilino? Vota 👇 Cuenta tu historia — las mejores se vuelven video. Comenta HISTORIA o TEST. #RoommateHorrorStory #JerseyCity #Hoboken #Inquilinos #LandlordLife",
+      "overlay": "Cambió la cerradura sin avisar",
+      "prompt": "Photorealistic vertical phone video, apartment building hallway in Jersey City, a landlord in his 50s trying his key in a door that no longer fits, confused and angry, fluorescent hallway light, realistic candid style, no text",
+      "tags": [
+        "roommate horror story",
+        "jersey city",
+        "hoboken",
+        "inquilinos",
+        "landlord life"
+      ],
+      "title": "El inquilino cambió la cerradura sin avisar | Jersey City",
+      "used": false
+    }
+  ]
+}
