@@ -1,0 +1,53 @@
+name: Post Hommie video
+
+# Runs 3x/day. GitHub cron is UTC only.
+# Times below ≈ 9:35 AM / 1:35 PM / 6:36 PM America/New_York during
+# EST (UTC-5). During EDT (UTC-4, mid-Mar to early Nov) they fire one
+# hour later ET — adjust the UTC hours down by 1 then if exact timing
+# matters. GitHub may also delay scheduled runs by a few minutes.
+on:
+  schedule:
+    - cron: "35 14 * * *"   # 09:35 EST
+    - cron: "35 18 * * *"   # 13:35 EST
+    - cron: "36 23 * * *"   # 18:36 EST
+  workflow_dispatch: {}      # manual "Run workflow" button
+
+permissions:
+  contents: write            # needed to commit state.json back
+
+concurrency:
+  group: hommie-posting
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Post next queued video
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+          INSTAGRAM_BUSINESS_ACCOUNT_ID: ${{ secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: python bot.py --live --next
+
+      - name: Save posting state
+        run: |
+          if [[ -n "$(git status --porcelain state.json)" ]]; then
+            git config user.name "hommie-bot"
+            git config user.email "hommie-bot@users.noreply.github.com"
+            git add state.json
+            git commit -m "state: record posted video [skip ci]"
+            git push
+          fi
