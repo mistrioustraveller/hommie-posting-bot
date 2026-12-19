@@ -1,35 +1,41 @@
 #!/usr/bin/env python3
 """
-Hommie video generator — free Hugging Face generation path (Path A).
+Hommie video generator — truly-free auto-generation path (Path A).
 
 Takes the next unused story prompt from prompts.json, generates a
 vertical MP4, drops it in videos/, and appends it to queue.json so
 bot.py publishes it on schedule.
 
 How generation works:
-  1. Primary path: Hugging Face text-to-image (env HF_IMAGE_MODEL,
-     default stabilityai/stable-diffusion-3-medium-diffusers — as of
-     2026-12-19 the ONLY text-to-image model served by the
-     hf-inference provider; FLUX.1-schnell was deprecated there, 410)
-     and build a 720x1280 MP4 locally with ffmpeg: slow zoom +
+  1. Default: Pollinations image API — free, NO account, NO API key:
+       GET https://image.pollinations.ai/prompt/<urlencoded prompt>
+           ?width=720&height=1280&seed=<n>&nologo=true
+     then build a 720x1280 MP4 locally with ffmpeg: slow zoom +
      caption overlay + silent audio track.
-  2. Optional: if env HF_VIDEO_MODEL is set, text-to-video is tried
-     first. The hf-inference provider serves NO text-to-video models
-     (Wan2.1-T2V-1.3B: "Model not supported by provider
-     hf-inference"); video models live on third-party providers
-     (fal-ai, wavespeed, replicate) with different API shapes, so
-     there is no video-model default.
+  2. Optional fallback: Hugging Face text-to-image (env HF_TOKEN +
+     HF_IMAGE_MODEL, default
+     stabilityai/stable-diffusion-3-medium-diffusers) if Pollinations
+     fails. Set env IMAGE_PROVIDER=hf to try HF first instead.
+     HF's included free credits deplete quickly (HTTP 402), which is
+     why Pollinations is the default.
+  3. Optional: if env HF_VIDEO_MODEL is set (and HF_TOKEN present),
+     text-to-video is tried first. The hf-inference provider serves
+     NO text-to-video models; video models live on third-party
+     providers with different API shapes, so no video default.
 
 Safety:
   * --dry-run is the DEFAULT. Nothing is generated or queued unless
     you pass --live.
-  * HF token comes ONLY from env HF_TOKEN (free account token from
-    https://huggingface.co/settings/tokens). Never hardcode it.
+  * No credential is required. HF token, if used, comes ONLY from env
+    HF_TOKEN. Never hardcode it.
   * prompts.json tracks used prompts ("used": true) so stories don't
     repeat; add new prompts any time.
 
-Honest limits: free HF inference is rate-limited, models come and go,
-and quality is below Muse-made videos. See README.md.
+Honest limits: Pollinations free tier is rate-limited per IP (about
+one image at a time, ~45s apart), images may carry a small
+Pollinations watermark even with nologo=true, output area is capped
+(~768x768, aspect kept; ffmpeg upscales to 720x1280), and quality is
+below Muse-made videos. See README.md.
 """
 
 import argparse
@@ -41,8 +47,10 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 
 import requests
 
@@ -58,6 +66,9 @@ DEFAULT_VIDEO_MODEL = ""
 # Only text-to-image model on hf-inference as of 2026-12-19
 # (FLUX.1-schnell deprecated there, HTTP 410).
 DEFAULT_IMAGE_MODEL = "stabilityai/stable-diffusion-3-medium-diffusers"
+# Truly-free, no-key image API (verified 2026-12-19 against
+# Pollinations Classic API docs). Env POLLINATIONS_BASE overrides.
+DEFAULT_POLLINATIONS_BASE = "https://image.pollinations.ai/prompt"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -129,6 +140,44 @@ def hf_inference(model: str, prompt: str, token: str, timeout: int = 600) -> byt
             f"{url} -> HTTP {resp.status_code}: {resp.text[:200]}")
         break
     raise RuntimeError(f"HF inference failed for {model}: {last_error}")
+
+
+# ------------------------------------------------- Pollinations (free, no key)
+def pollinations_image(prompt: str, seed: int, timeout: int = 300) -> bytes:
+    """GET a free Pollinations image; return JPEG bytes. Raises on failure.
+
+    No account or API key. Free tier: ~1 request at a time per IP,
+    ~45s apart, so 429/5xx get patient retries. Output area is capped
+    (~768x768, aspect ratio kept) — ffmpeg upscales to 720x1280.
+    """
+    base = (env("POLLINATIONS_BASE") or DEFAULT_POLLINATIONS_BASE).rstrip("/")
+    url = (f"{base}/{quote(prompt, safe='')}"
+           f"?width=720&height=1280&seed={seed}&nologo=true")
+    last_error = None
+    for attempt, wait in enumerate((0, 20, 45)):
+        if wait:
+            log.info("Pollinations retry in %ds (attempt %d)", wait, attempt + 1)
+            time.sleep(wait)
+        try:
+            resp = requests.get(url, timeout=timeout,
+                                headers={"User-Agent": "hommie-posting-bot"})
+        except requests.RequestException as exc:
+            last_error = exc
+            continue
+        ctype = resp.headers.get("Content-Type", "")
+        if resp.status_code == 200 and resp.content and "image" in ctype:
+            return resp.content
+        last_error = RuntimeError(
+            f"Pollinations -> HTTP {resp.status_code} ({ctype}): "
+            f"{resp.text[:200] if 'image' not in ctype else 'bad image'}")
+        if resp.status_code not in (429, 500, 502, 503, 504):
+            break
+    raise RuntimeError(f"Pollinations image failed: {last_error}")
+
+
+def prompt_seed(item: dict) -> int:
+    """Stable seed per story, so retries reproduce the same image."""
+    return zlib.crc32(f"{item['title']}|{item['prompt']}".encode()) % 1_000_000
 
 
 # ------------------------------------------------------------------- ffmpeg
@@ -213,18 +262,42 @@ def append_to_queue(item: dict) -> None:
 
 
 # ---------------------------------------------------------------------- main
-def generate(item: dict, token: str) -> Path:
-    """Generate the MP4 for one prompt item; return its path in videos/."""
+def generate(item: dict, token: str | None = None) -> Path:
+    """Generate the MP4 for one prompt item; return its path in videos/.
+
+    Default provider is Pollinations (free, no key); HF is the fallback
+    when HF_TOKEN is set. IMAGE_PROVIDER=hf flips the order.
+    """
     VIDEOS_DIR.mkdir(exist_ok=True)
     video_id = f"{date.today().isoformat()}-{slugify(item['title'])}"
     out = VIDEOS_DIR / f"{video_id}.mp4"
     caption = item.get("overlay") or item["title"]
     video_model = env("HF_VIDEO_MODEL") or DEFAULT_VIDEO_MODEL
     image_model = env("HF_IMAGE_MODEL") or DEFAULT_IMAGE_MODEL
+    provider = (env("IMAGE_PROVIDER") or "pollinations").lower()
+
+    def via_pollinations(tmp: Path) -> None:
+        log.info("Trying Pollinations free image API (no key) ...")
+        raw = pollinations_image(item["prompt"], prompt_seed(item))
+        img = tmp / "frame.jpg"
+        img.write_bytes(raw)
+        image_to_vertical_mp4(img, caption, out)
+
+    def via_hf(tmp: Path) -> None:
+        if not token:
+            raise RuntimeError("HF_TOKEN not set")
+        log.info("Trying HF text-to-image model %s ...", image_model)
+        raw = hf_inference(image_model, item["prompt"], token, timeout=300)
+        img = tmp / "frame.png"
+        img.write_bytes(raw)
+        image_to_vertical_mp4(img, caption, out)
+
+    order = [via_hf, via_pollinations] if provider == "hf" \
+        else [via_pollinations, via_hf]
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        if video_model:
+        if video_model and token:
             try:
                 log.info("Trying text-to-video model %s ...", video_model)
                 raw = hf_inference(video_model, item["prompt"], token)
@@ -235,15 +308,19 @@ def generate(item: dict, token: str) -> Path:
                 return out
             except Exception as exc:
                 log.warning("Text-to-video unavailable (%s); "
-                            "falling back to text-to-image + ffmpeg", exc)
-        log.info("Trying text-to-image model %s ...", image_model)
-        raw = hf_inference(image_model, item["prompt"], token, timeout=300)
-        img = tmp / "frame.png"
-        img.write_bytes(raw)
-        image_to_vertical_mp4(img, caption, out)
-        log.info("Image fallback succeeded -> %s", out.name)
-        return out
-
+                            "falling back to image + ffmpeg", exc)
+        last_error = None
+        for attempt in order:
+            try:
+                attempt(tmp)
+                log.info("Image path succeeded (%s) -> %s",
+                         attempt.__name__.replace("via_", ""), out.name)
+                return out
+            except Exception as exc:
+                last_error = exc
+                log.warning("%s failed (%s); trying next provider",
+                            attempt.__name__, exc)
+        raise RuntimeError(f"All image providers failed: {last_error}")
 
 def self_test() -> int:
     """Offline check: build a sample MP4 from a generated gradient image."""
@@ -283,21 +360,21 @@ def main() -> int:
     video_model = env("HF_VIDEO_MODEL") or DEFAULT_VIDEO_MODEL
     image_model = env("HF_IMAGE_MODEL") or DEFAULT_IMAGE_MODEL
     log.info("Next prompt: %s", item["title"])
-    log.info("Image model: %s | video model: %s",
-             image_model, video_model or "(none — image+zoom path)")
+    provider = (env("IMAGE_PROVIDER") or "pollinations").lower()
+    log.info("Image provider: %s (HF model %s, HF_TOKEN %s) | video model: %s",
+             provider, image_model, "set" if token else "not set — Pollinations needs no key",
+             video_model or "(none — image+zoom path)")
 
     if not args.live:
         log.info("DRY-RUN: would generate videos/%s-%s.mp4 and queue it. "
                  "HF_TOKEN %s. Re-run with --live to generate.",
                  date.today().isoformat(), slugify(item["title"]),
-                 "is set" if token else "is NOT set (needed for --live)")
+                 "is set (HF fallback available)" if token
+                 else "is NOT set (fine — Pollinations is free, no key)")
         return 0
 
-    if not token:
-        log.error("HF_TOKEN not set. Get a free token at "
-                  "https://huggingface.co/settings/tokens and set it as "
-                  "env var / GitHub secret HF_TOKEN.")
-        return 1
+    # No credential required: Pollinations is free with no key.
+    # HF_TOKEN, when present, only enables the HF fallback.
 
     out = generate(item, token)
     video_id = out.stem

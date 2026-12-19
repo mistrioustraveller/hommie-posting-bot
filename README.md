@@ -197,40 +197,46 @@ pinging, which Hugging Face may throttle — not recommended.)
 
 ## Video generation — two paths
 
-### Path A: free auto-generation with Hugging Face (`generate.py`)
+### Path A: truly-free auto-generation (`generate.py`, no key needed)
 
-The bot can also *create* a video each day, free, from story prompts:
+The bot can also *create* a video each day, free, from story prompts.
+Default image provider is **Pollinations** — no account, no API key,
+no credits:
 
-1. Create a free Hugging Face account, then a token at
-   https://huggingface.co/settings/tokens (Read token is enough).
-2. Add it to the GitHub repo as secret `HF_TOKEN`
-   (Settings → Secrets and variables → Actions).
-3. Edit `prompts.json` — each entry is one story: `title`, visual
+```
+GET https://image.pollinations.ai/prompt/<urlencoded prompt>?width=720&height=1280&seed=<n>&nologo=true
+```
+
+1. Edit `prompts.json` — each entry is one story: `title`, visual
    `prompt` (English works best for the models), `overlay` text burned
    into the video, `caption` + `tags` for posting. Add stories any
    time; used ones are marked `"used": true` so they don't repeat.
-4. `.github/workflows/generate.yml` runs daily at 08:00 EST (and via
-   the manual "Run workflow" button): it generates an image with the
-   Hugging Face text-to-image model (`HF_IMAGE_MODEL`, default
-   `stabilityai/stable-diffusion-3-medium-diffusers` — as of
-   2026-12-19 the only text-to-image model served by the
-   `hf-inference` provider; FLUX.1-schnell was deprecated there with
-   HTTP 410, and hf-inference serves no text-to-video models at all,
-   so Wan2.1-T2V-1.3B is not supported there) and builds the MP4
-   with ffmpeg slow-zoom + caption overlay. Text-to-video is opt-in
-   only: set `HF_VIDEO_MODEL` to a model your provider route serves
-   and it is tried first, falling back to image+zoom on any error.
-   The MP4 lands in `videos/`, gets appended to `queue.json`, and
+2. `.github/workflows/generate.yml` runs daily at 08:00 EST (and via
+   the manual "Run workflow" button): it fetches a Pollinations image
+   and builds the MP4 with ffmpeg slow-zoom + caption overlay. The
+   MP4 lands in `videos/`, gets appended to `queue.json`, and
    `post.yml` publishes it. Test locally with
-   `python generate.py --dry-run` (default, no token needed) or
+   `python generate.py --dry-run` (default) or
    `python generate.py --self-test` (offline ffmpeg check).
+3. **Optional Hugging Face fallback:** if secret `HF_TOKEN` is set
+   (free token at https://huggingface.co/settings/tokens), HF
+   text-to-image (`HF_IMAGE_MODEL`, default
+   `stabilityai/stable-diffusion-3-medium-diffusers`) is tried when
+   Pollinations fails; set env `IMAGE_PROVIDER=hf` to flip the order.
+   Text-to-video is opt-in only via `HF_VIDEO_MODEL`.
+   ⚠️ **HF's included free credits deplete quickly** — once gone, HF
+   returns HTTP 402 and generation stops until credits reset or you
+   pay. That is exactly why Pollinations (no credits, no key) is the
+   default and HF is only a fallback.
 
-**Honest limits of Path A:** free HF inference is rate-limited and
-models appear/disappear or move behind paid endpoints without notice;
-generated clips are short, silent, and visibly below Muse-made videos
-(no native dialogue, no lip-sync, weaker realism). Treat it as a
-free filler/backup so the channel never goes dark — not a replacement
-for Path B quality.
+**Honest limits of Path A:** Pollinations' free tier is rate-limited
+per IP (about one image at a time, ~45s apart — the script retries
+patiently), output area is capped (~768×768, aspect kept; ffmpeg
+upscales to 720×1280), and images may carry a small Pollinations
+watermark even with `nologo=true`. Generated clips are short, silent,
+and visibly below Muse-made videos (no native dialogue, no lip-sync,
+weaker realism). Treat it as a free filler/backup so the channel
+never goes dark — not a replacement for Path B quality.
 
 ### Path B: Muse batch creation (best quality)
 
