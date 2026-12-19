@@ -45,8 +45,7 @@ PROMPTS_FILE = BASE / "prompts.json"
 QUEUE_FILE = BASE / "queue.json"
 VIDEOS_DIR = BASE / "videos"
 
-HF_ROUTER = "https://router.huggingface.co/hf-inference/models/{model}"
-HF_LEGACY = "https://api-inference.huggingface.co/models/{model}"
+DEFAULT_HF_API_BASE = "https://router.huggingface.co/hf-inference/models"
 DEFAULT_VIDEO_MODEL = "Wan-AI/Wan2.1-T2V-1.3B"
 DEFAULT_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell"
 
@@ -94,31 +93,31 @@ def hf_inference(model: str, prompt: str, token: str, timeout: int = 600) -> byt
     """POST to HF Inference; return raw media bytes. Raises on failure."""
     headers = {"Authorization": f"Bearer {token}"}
     payload = {"inputs": prompt}
+    base = (env("HF_API_BASE") or DEFAULT_HF_API_BASE).rstrip("/")
+    url = f"{base}/{model}"
     last_error = None
-    for template in (HF_ROUTER, HF_LEGACY):
-        url = template.format(model=model)
-        for attempt in range(3):
-            try:
-                resp = requests.post(url, headers=headers, json=payload,
-                                     timeout=timeout)
-            except requests.RequestException as exc:
-                last_error = exc
-                break
-            if resp.status_code == 200 and resp.content:
-                return resp.content
-            # 503 = model loading; wait estimated_time and retry.
-            if resp.status_code == 503:
-                try:
-                    wait = min(float(resp.json().get("estimated_time", 20)), 60)
-                except Exception:
-                    wait = 20
-                log.info("Model %s loading, waiting %.0fs (attempt %d)",
-                         model, wait, attempt + 1)
-                time.sleep(wait)
-                continue
-            last_error = RuntimeError(
-                f"{url} -> HTTP {resp.status_code}: {resp.text[:200]}")
+    for attempt in range(3):
+        try:
+            resp = requests.post(url, headers=headers, json=payload,
+                                 timeout=timeout)
+        except requests.RequestException as exc:
+            last_error = exc
             break
+        if resp.status_code == 200 and resp.content:
+            return resp.content
+        # 503 = model loading; wait estimated_time and retry.
+        if resp.status_code == 503:
+            try:
+                wait = min(float(resp.json().get("estimated_time", 20)), 60)
+            except Exception:
+                wait = 20
+            log.info("Model %s loading, waiting %.0fs (attempt %d)",
+                     model, wait, attempt + 1)
+            time.sleep(wait)
+            continue
+        last_error = RuntimeError(
+            f"{url} -> HTTP {resp.status_code}: {resp.text[:200]}")
+        break
     raise RuntimeError(f"HF inference failed for {model}: {last_error}")
 
 
