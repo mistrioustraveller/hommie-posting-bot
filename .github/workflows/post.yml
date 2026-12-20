@@ -42,7 +42,11 @@ jobs:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
         run: python bot.py --live --next
 
+      # always(): even if the post step exits non-zero (e.g. one
+      # configured platform failed after another succeeded), the
+      # recorded state must be committed or the video would repost.
       - name: Save posting state
+        if: always()
         run: |
           if [[ -n "$(git status --porcelain state.json)" ]]; then
             git config user.name "hommie-bot"
