@@ -1,11 +1,10 @@
 name: Generate Hommie video
 
-# Path A: free Hugging Face generation. Runs once a day (before the
-# morning post) plus manual dispatch. Generates one video from
-# prompts.json, queues it in queue.json, commits both back so the
-# posting workflow (post.yml) publishes it.
-# Needs repo secret HF_TOKEN (free: huggingface.co/settings/tokens).
-# Optional secrets/vars: HF_VIDEO_MODEL, HF_IMAGE_MODEL.
+# Path A: free generation (Pollinations images + edge-tts voice, no
+# key). Runs once a day (before the morning post) plus manual
+# dispatch. Generates one 3-scene video from prompts.json, queues it
+# in queue.json, commits both back so the posting workflow (post.yml)
+# publishes it. HF_TOKEN secret is optional (image fallback only).
 on:
   schedule:
     - cron: "0 13 * * *"    # 08:00 EST, before 09:35 post
@@ -31,9 +30,9 @@ jobs:
       - name: Install dependencies + ffmpeg
         run: |
           pip install -r requirements.txt
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
-      - name: Generate next video (Hugging Face)
+      - name: Generate next video (Pollinations + edge-tts, free)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_VIDEO_MODEL: ${{ vars.HF_VIDEO_MODEL }}
