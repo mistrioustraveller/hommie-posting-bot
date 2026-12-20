@@ -10,7 +10,9 @@ Safety:
   * Credentials come ONLY from environment variables / GitHub Secrets.
     Never hardcode tokens in this file or in queue.json.
   * state.json records what was posted where, so nothing posts twice.
-  * A platform with missing credentials is skipped gracefully.
+  * A platform with missing credentials is skipped gracefully and
+    non-fatally: exit 0 if at least one platform posted, exit 1 only
+    if every configured platform failed (or none is configured).
 
 This bot does NOT create videos and does NOT automate engagement
 comments on other people's content (that violates platform ToS and
@@ -95,15 +97,15 @@ def post_youtube(item: dict, dry_run: bool) -> str | None:
     """
     creds = {k: env(k) for k in
              ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")}
-    if not all(creds.values()):
-        log.warning("YouTube: credentials missing (%s) — skipping.",
-                    ", ".join(k for k, v in creds.items() if not v))
-        return None
     path = video_path(item)
     if dry_run:
         log.info("[dry-run] YouTube: would upload %s as Short '%s'",
                  path.name, item["title"])
         return "dry-run"
+    if not all(creds.values()):
+        log.warning("YouTube: credentials missing (%s) — skipping.",
+                    ", ".join(k for k, v in creds.items() if not v))
+        return None
     if not path.exists():
         log.error("YouTube: video file not found: %s", path)
         return None
@@ -156,14 +158,14 @@ def post_tiktok(item: dict, dry_run: bool) -> str | None:
     (SELF_ONLY) by TikTok. See README.md.
     """
     token = env("TIKTOK_ACCESS_TOKEN")
-    if not token:
-        log.warning("TikTok: TIKTOK_ACCESS_TOKEN missing — skipping.")
-        return None
     path = video_path(item)
     if dry_run:
         log.info("[dry-run] TikTok: would upload %s with caption '%s…'",
                  path.name, item.get("caption", "")[:60])
         return "dry-run"
+    if not token:
+        log.warning("TikTok: TIKTOK_ACCESS_TOKEN missing — skipping.")
+        return None
     if not path.exists():
         log.error("TikTok: video file not found: %s", path)
         return None
@@ -235,15 +237,15 @@ def post_instagram(item: dict, dry_run: bool) -> str | None:
     """
     account_id = env("INSTAGRAM_BUSINESS_ACCOUNT_ID")
     token = env("INSTAGRAM_ACCESS_TOKEN")
-    if not account_id or not token:
-        log.warning("Instagram: INSTAGRAM_BUSINESS_ACCOUNT_ID / "
-                    "INSTAGRAM_ACCESS_TOKEN missing — skipping.")
-        return None
     path = video_path(item)
     if dry_run:
         log.info("[dry-run] Instagram: would post Reel %s with caption '%s…'",
                  path.name, item.get("caption", "")[:60])
         return "dry-run"
+    if not account_id or not token:
+        log.warning("Instagram: INSTAGRAM_BUSINESS_ACCOUNT_ID / "
+                    "INSTAGRAM_ACCESS_TOKEN missing — skipping.")
+        return None
     if not path.exists():
         log.error("Instagram: video file not found: %s", path)
         return None
@@ -306,6 +308,20 @@ def post_instagram(item: dict, dry_run: bool) -> str | None:
 POSTERS = {"youtube": post_youtube, "tiktok": post_tiktok,
            "instagram": post_instagram}
 
+# Env vars each platform needs. A platform missing any of these is
+# "not configured": it is skipped non-fatally (never counted as a
+# failure) and does not block the queue from advancing.
+PLATFORM_ENV = {
+    "youtube": ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET",
+                "YOUTUBE_REFRESH_TOKEN"),
+    "tiktok": ("TIKTOK_ACCESS_TOKEN",),
+    "instagram": ("INSTAGRAM_BUSINESS_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN"),
+}
+
+
+def is_configured(platform: str) -> bool:
+    return all(env(name) for name in PLATFORM_ENV[platform])
+
 
 # ---------------------------------------------------------------------- main
 def main() -> int:
@@ -332,6 +348,24 @@ def main() -> int:
                  "Pass --live to really post.")
     platforms = list(POSTERS) if args.platform == "all" else [args.platform]
 
+    # Platforms without credentials are skipped, never fatal. Only
+    # configured platforms are attempted, and only they decide whether
+    # a video still needs posting — otherwise a never-configured
+    # platform would block the queue on the same video forever.
+    # (Dry-run previews every requested platform regardless.)
+    configured = [p for p in platforms if is_configured(p)]
+    for platform in platforms:
+        if platform not in configured:
+            log.warning("%s: credentials missing (%s) — skipping "
+                        "(not a failure).", platform,
+                        ", ".join(n for n in PLATFORM_ENV[platform]
+                                  if not env(n)))
+    effective = platforms if dry_run else configured
+    if not effective:
+        log.error("No requested platform is configured — nothing can "
+                  "post. Set the missing secrets and retry.")
+        return 1
+
     queue = load_queue()
     if not queue:
         return 1
@@ -340,19 +374,20 @@ def main() -> int:
     if args.all_queued:
         todo = [i for i in queue
                 if any(p not in state["posted"].get(i["id"], {})
-                       for p in platforms)]
+                       for p in effective)]
     else:
-        nxt = next_unposted(queue, state, platforms)
+        nxt = next_unposted(queue, state, effective)
         todo = [nxt] if nxt else []
     if not todo:
         log.info("Queue empty / everything already posted. Nothing to do.")
         return 0
 
+    successes = 0
     failures = 0
     for item in todo:
         log.info("Video '%s' (%s)", item["id"], item["title"])
         done = state["posted"].setdefault(item["id"], {})
-        for platform in platforms:
+        for platform in effective:
             if platform in done:
                 log.info("%s: already posted (%s) — skipping.",
                          platform, done[platform]["url"])
@@ -362,17 +397,32 @@ def main() -> int:
             except Exception as exc:  # keep going on other platforms
                 log.exception("%s failed: %s", platform, exc)
                 url = None
-            if url and not dry_run:
-                done[platform] = {
-                    "url": url,
-                    "posted_at": datetime.now(timezone.utc).isoformat(),
-                }
-                save_state(state)
-            elif not url:
+            if url:
+                successes += 1
+                if not dry_run:
+                    done[platform] = {
+                        "url": url,
+                        "posted_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    # Persist immediately, so a later platform's
+                    # failure/crash can never cause a repost.
+                    save_state(state)
+            else:
                 failures += 1
     if dry_run:
         log.info("Dry-run complete. No state changed, nothing uploaded.")
-    return 1 if failures and not dry_run else 0
+        return 0
+    if successes:
+        save_state(state)  # final flush; already saved per success above
+        if failures:
+            log.warning("Posted to %d platform(s); %d configured "
+                        "platform(s) failed and will retry next run. "
+                        "Exiting 0 so state is committed.",
+                        successes, failures)
+        return 0
+    log.error("All configured platforms failed (%d failure(s), "
+              "0 posted).", failures)
+    return 1
 
 
 if __name__ == "__main__":
