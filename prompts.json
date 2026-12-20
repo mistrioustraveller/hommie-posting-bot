@@ -17,17 +17,56 @@
       "scenes": [
         {
           "prompt": "Photorealistic vertical phone photo, small Hoboken apartment kitchen at night, Latina woman in her 30s opening a fridge, staring at an empty shelf holding only a labeled meal-prep lid, shocked angry expression, warm kitchen light, close-up, candid, no text",
-          "narration": "Etiqueté mi comida con mi nombre... y desapareció igual.",
+          "dialogue": [
+            {
+              "speaker": "a",
+              "line": "¡No puede ser! ¡Otra vez se comió mi comida!"
+            },
+            {
+              "speaker": "b",
+              "line": "¿Cuál comida? Yo no vi nada."
+            },
+            {
+              "speaker": "a",
+              "line": "¡La que tenía mi nombre escrito!"
+            }
+          ],
           "caption": "Se comió mi comida otra vez"
         },
         {
           "prompt": "Photorealistic vertical phone photo, same Hoboken kitchen, Latina woman confronting her roommate, a man in his 20s shrugging on the couch with an empty food container beside him, tense argument, candid, wider shot, no text",
-          "narration": "Y él solo se encogió de hombros. Ni un perdón.",
+          "dialogue": [
+            {
+              "speaker": "b",
+              "line": "Ay, perdón... pensé que ya no la querías."
+            },
+            {
+              "speaker": "a",
+              "line": "¡Era mi almuerzo de hoy!"
+            },
+            {
+              "speaker": "b",
+              "line": "Te compro otra, ¿ya? No te enojes."
+            }
+          ],
           "caption": "Ni un perdón"
         },
         {
           "prompt": "Photorealistic vertical phone photo, Hoboken kitchen fridge with a small padlock on a meal container, woman looking at camera frustrated, evening light, candid, no text",
-          "narration": "¿Candado en la nevera o le cobras? Vota A o B y cuenta tu historia.",
+          "dialogue": [
+            {
+              "speaker": "a",
+              "line": "¿Candado en la nevera o le cobro el doble?"
+            },
+            {
+              "speaker": "b",
+              "line": "¡Oye, el doble no!"
+            },
+            {
+              "speaker": "a",
+              "line": "Vota A o B... y cuenta tu historia."
+            }
+          ],
           "caption": "¿A candado o B le cobras?"
         }
       ],
@@ -50,17 +89,56 @@
       "scenes": [
         {
           "prompt": "Photorealistic vertical phone photo, Jersey City apartment kitchen sink overflowing with dirty dishes and pans, young man in his 20s staring in disbelief holding a sponge, daylight, close-up, candid, no text",
-          "narration": "Nine days of dishes. Nine. And he said, I'll do them tomorrow.",
+          "dialogue": [
+            {
+              "speaker": "a",
+              "line": "Nine days of dishes. Nine!"
+            },
+            {
+              "speaker": "b",
+              "line": "Relax, I'll do them tomorrow."
+            },
+            {
+              "speaker": "a",
+              "line": "You've been saying that since Tuesday!"
+            }
+          ],
           "caption": "9 days of dishes. NINE."
         },
         {
           "prompt": "Photorealistic vertical phone photo, same Jersey City kitchen, roommate relaxing on couch playing video games while dirty dishes pile up behind him, other roommate glaring, candid wider shot, no text",
-          "narration": "Tomorrow never came. He was gaming the whole time.",
+          "dialogue": [
+            {
+              "speaker": "b",
+              "line": "I'm in the middle of a game!"
+            },
+            {
+              "speaker": "a",
+              "line": "You're always in the middle of a game."
+            },
+            {
+              "speaker": "b",
+              "line": "Five more minutes, I swear."
+            }
+          ],
           "caption": "Tomorrow never came"
         },
         {
           "prompt": "Photorealistic vertical phone photo, stack of dirty plates on a bedroom bed, young man standing in doorway thinking, evening light, candid, no text",
-          "narration": "Wash them yourself, or put them on his bed? Vote A or B, tell your story.",
+          "dialogue": [
+            {
+              "speaker": "a",
+              "line": "Wash them myself, or dump them on his bed?"
+            },
+            {
+              "speaker": "b",
+              "line": "You wouldn't dare."
+            },
+            {
+              "speaker": "a",
+              "line": "Vote A or B. Tell me your story."
+            }
+          ],
           "caption": "A wash them or B on his bed?"
         }
       ]
@@ -82,17 +160,56 @@
       "scenes": [
         {
           "prompt": "Photorealistic vertical phone photo, apartment building hallway in Jersey City, landlord in his 50s trying his key in a door lock that no longer fits, confused and angry, fluorescent light, close-up, candid, no text",
-          "narration": "Fui a cobrar la renta... y mi llave ya no abría.",
+          "dialogue": [
+            {
+              "speaker": "b",
+              "line": "¿Qué pasa? Mi llave ya no abre."
+            },
+            {
+              "speaker": "a",
+              "line": "¡Ah... cambié la cerradura ayer."
+            },
+            {
+              "speaker": "b",
+              "line": "¿Y no pensaste en avisarme?"
+            }
+          ],
           "caption": "Cambió la cerradura sin avisar"
         },
         {
           "prompt": "Photorealistic vertical phone photo, same hallway, landlord knocking hard on apartment door, tenant peeking through barely open door with chain on, tense standoff, candid wider shot, no text",
-          "narration": "El inquilino cambió la cerradura y no me dijo nada.",
+          "dialogue": [
+            {
+              "speaker": "b",
+              "line": "¡Abre la puerta, por favor!"
+            },
+            {
+              "speaker": "a",
+              "line": "Es que... perdí la otra llave."
+            },
+            {
+              "speaker": "b",
+              "line": "¡Eso se avisa, hombre!"
+            }
+          ],
           "caption": "Y no me dijo nada"
         },
         {
           "prompt": "Photorealistic vertical phone photo, landlord outside apartment building at dusk looking at phone, frustrated, Jersey City street, candid, no text",
-          "narration": "¿Llamas a la policía o hablas con él? Vota A o B y cuenta tu historia.",
+          "dialogue": [
+            {
+              "speaker": "b",
+              "line": "¿Llamo a la policía o hablamos como gente?"
+            },
+            {
+              "speaker": "a",
+              "line": "Hablamos, hablamos..."
+            },
+            {
+              "speaker": "b",
+              "line": "Vota A o B y cuenta tu historia."
+            }
+          ],
           "caption": "¿A policía o B hablar?"
         }
       ]

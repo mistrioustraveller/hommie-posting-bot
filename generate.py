@@ -11,9 +11,14 @@ Each story becomes THREE scenes (hook / conflict / lesson):
   * varied Ken Burns motion per scene (zoom-in, pan, zoom-out),
   * crossfades between scenes,
   * big bold animated captions, synced per scene,
-  * a real voiceover per scene via edge-tts (free, no key):
-    Spanish stories use es-MX-DaliaNeural, English en-US-AriaNeural.
-    Scene length follows the narration, ~21s total, 720x1280.
+  * two-character DIALOGUE per scene via edge-tts (free, no key) —
+    never a single flat narrator (Orlando: "static/robotic"):
+    Spanish es-MX-DaliaNeural + es-MX-JorgeNeural, English
+    en-US-AriaNeural + en-US-GuyNeural, conversational short
+    exchanges at rate +12% with per-speaker pitch variation and
+    small pauses between lines. Google Translate TTS is ONLY the
+    last fallback (it is the robotic one).
+    Scene length follows the dialogue, ~21-27s total, 720x1280.
   * Clean voice only — no fake music bed. If edge-tts is unavailable
     the video still builds, silent, 7s per scene.
 
@@ -31,9 +36,11 @@ Image providers:
 
 prompts.json format: each item has title/prompt/caption/overlay/tags
 and may carry an explicit "scenes" list of
-{"prompt": ..., "narration": ..., "caption": ...} (3 entries) plus
-"lang": "es"|"en". Without "scenes", the three scenes are derived
-from prompt/title/caption/overlay automatically.
+{"prompt": ..., "caption": ..., "dialogue": [{"speaker": "a"|"b",
+"line": "..."}, ...]} (3 entries) plus "lang": "es"|"en".
+Legacy scenes with a plain "narration" string still work (spoken by
+speaker "a"). Without "scenes", the three scenes — dialogue
+included — are derived from prompt/title/caption/overlay.
 
 Safety:
   * --dry-run is the DEFAULT. Nothing is generated or queued unless
@@ -84,8 +91,18 @@ DEFAULT_IMAGE_MODEL = "stabilityai/stable-diffusion-3-medium-diffusers"
 # Pollinations Classic API docs). Env POLLINATIONS_BASE overrides.
 DEFAULT_POLLINATIONS_BASE = "https://image.pollinations.ai/prompt"
 
-# edge-tts voices (free, no key). Env TTS_VOICE_ES / TTS_VOICE_EN override.
-VOICES = {"es": "es-MX-DaliaNeural", "en": "en-US-AriaNeural"}
+# edge-tts dialogue voices (free, no key): two characters per story.
+# Env TTS_VOICE_ES_A / TTS_VOICE_ES_B / TTS_VOICE_EN_A / TTS_VOICE_EN_B
+# override (legacy TTS_VOICE_ES / TTS_VOICE_EN still set speaker "a").
+VOICES = {
+    "es": {"a": "es-MX-DaliaNeural", "b": "es-MX-JorgeNeural"},
+    "en": {"a": "en-US-AriaNeural", "b": "en-US-GuyNeural"},
+}
+# Conversational delivery: brisk rate, per-speaker pitch offset, and a
+# small beat between lines so it sounds like people, not a reader.
+TTS_RATE = "+12%"
+TTS_PITCH = {"a": "+4Hz", "b": "-6Hz"}
+LINE_PAUSE = 0.28        # seconds of silence between dialogue lines
 # Orlando's realism bar, appended to EVERY scene image prompt.
 HYPERREAL_STYLE = (
     ", hyperrealistic candid smartphone photo, photorealistic, shot on "
@@ -95,7 +112,7 @@ HYPERREAL_STYLE = (
     "look, no airbrushed skin, no text in image, no watermark")
 FPS = 30
 CROSSFADE = 0.6          # seconds of overlap between scenes
-MIN_SCENE, MAX_SCENE = 7.0, 9.0   # scene length clamp (narration + pad)
+MIN_SCENE, MAX_SCENE = 7.0, 10.0  # scene length clamp (dialogue + pad)
 SILENT_SCENE = 7.0       # per-scene length when no voiceover
 
 FONT_CANDIDATES = [
@@ -166,27 +183,53 @@ def derive_scenes(item: dict) -> list[dict]:
     caption = re.sub(r"[\U0001F300-\U0001FAFF☀-➿]", "", caption)
     first = re.split(r"(?<=[.!?…])\s+", caption.strip())[0].strip(" .…")
     if lang == "es":
-        lesson_narr = "¿Tú qué harías? Vota A o B y cuenta tu historia."
+        lesson = [
+            {"speaker": "a", "line": "¿Tú qué harías, en serio?"},
+            {"speaker": "b", "line": "Yo... no sé, la verdad."},
+            {"speaker": "a", "line": "Vota A o B y cuenta tu historia."},
+        ]
         lesson_cap = "¿A o B? Comenta tu historia"
-        conflict_narr = first or overlay
+        conflict = first or overlay
+        hook = [
+            {"speaker": "a", "line": f"¡{overlay.rstrip('.')}!"},
+            {"speaker": "b", "line": "Espera, ¿qué? ¿Otra vez?"},
+        ]
+        clash = [
+            {"speaker": "a", "line": conflict.rstrip(".") + "."},
+            {"speaker": "b", "line": "Ay, perdón... no fue mi intención."},
+            {"speaker": "a", "line": "¡Eso dices siempre!"},
+        ]
     else:
-        lesson_narr = "What would you do? Vote A or B and tell your story."
+        lesson = [
+            {"speaker": "a", "line": "What would you do? Honestly."},
+            {"speaker": "b", "line": "I mean... I don't know."},
+            {"speaker": "a", "line": "Vote A or B and tell your story."},
+        ]
         lesson_cap = "A or B? Tell your story"
-        conflict_narr = first or overlay
+        conflict = first or overlay
+        hook = [
+            {"speaker": "a", "line": overlay.rstrip(".") + "!"},
+            {"speaker": "b", "line": "Wait, what? Again?"},
+        ]
+        clash = [
+            {"speaker": "a", "line": conflict.rstrip(".") + "."},
+            {"speaker": "b", "line": "Okay, sorry... I didn't mean to."},
+            {"speaker": "a", "line": "That's what you always say!"},
+        ]
     return [
         {"prompt": base + ", dramatic close-up, strong shocked expression, "
                           "cinematic phone photo, no text",
-         "narration": overlay.rstrip(".") + ".",
+         "dialogue": hook,
          "caption": overlay},
         {"prompt": base + ", wider shot from a different angle, same people "
                           "and place, tense body language, candid phone "
                           "photo, no text",
-         "narration": conflict_narr.rstrip(".") + ".",
-         "caption": conflict_narr},
+         "dialogue": clash,
+         "caption": conflict},
         {"prompt": base + ", calmer moment afterwards, same place, person "
                           "looking at phone thinking, soft evening light, "
                           "candid phone photo, no text",
-         "narration": lesson_narr,
+         "dialogue": lesson,
          "caption": lesson_cap},
     ]
 
@@ -298,54 +341,130 @@ def fetch_scene_image(item: dict, scene: dict, index: int,
     raise RuntimeError(f"Scene {index + 1} image failed: {last_error}")
 
 
-# ------------------------------------------------------------------ voiceover
-def synthesize_voice(text: str, lang: str, dest: Path) -> bool:
-    """Free voiceover, no key: edge-tts primary, Google Translate TTS
-    fallback (plain HTTPS; edge-tts websockets break behind some
-    proxies). False if both unavailable — video still builds silent."""
-    voice = env(f"TTS_VOICE_{lang.upper()}") or VOICES[lang]
+# ------------------------------------------------------------------ dialogue
+def scene_lines(scene: dict) -> list[dict]:
+    """Dialogue lines for a scene: explicit "dialogue" list, else the
+    legacy single "narration" spoken by speaker "a"."""
+    lines = []
+    for entry in scene.get("dialogue") or []:
+        line = (entry.get("line") or "").strip()
+        if line:
+            speaker = entry.get("speaker", "a")
+            lines.append({"speaker": speaker if speaker in ("a", "b") else "a",
+                          "line": line})
+    if lines:
+        return lines
+    narration = (scene.get("narration") or "").strip()
+    return [{"speaker": "a", "line": narration}] if narration else []
+
+
+def voice_for(lang: str, speaker: str) -> str:
+    return (env(f"TTS_VOICE_{lang.upper()}_{speaker.upper()}")
+            or (env(f"TTS_VOICE_{lang.upper()}") if speaker == "a" else None)
+            or VOICES[lang][speaker])
+
+
+def _edge_line(text: str, lang: str, speaker: str, dest: Path) -> bool:
+    """One line via edge-tts natural voice. False if unavailable."""
     try:
         import edge_tts
     except ImportError:
-        log.warning("edge-tts not installed; trying fallback TTS")
-        edge_tts = None
-    if edge_tts is not None:
-        try:
-            async def _run() -> None:
-                # Honor HTTPS_PROXY + SSL_CERT_FILE when present
-                # (sandbox egress proxy); on GitHub Actions neither is
-                # needed and edge-tts defaults apply.
-                proxy = env("HTTPS_PROXY") or env("https_proxy")
-                ca_file = env("SSL_CERT_FILE")
-                if ca_file and Path(ca_file).exists():
-                    import ssl
-                    import edge_tts.communicate as _comm
-                    _comm.SSL_CTX = ssl.create_default_context(
-                        cafile=ca_file)
-                comm = edge_tts.Communicate(
-                    text, voice, rate="+8%", proxy=proxy,
-                    connect_timeout=10, receive_timeout=25)
-                await comm.save(str(dest))
-            asyncio.run(_run())
-            if dest.exists() and dest.stat().st_size > 1000:
-                log.info("Voiceover edge-tts %s: %r", voice, text[:60])
-                return True
-        except Exception as exc:
-            log.warning("edge-tts failed (%s); trying fallback TTS", exc)
+        log.warning("edge-tts not installed")
+        return False
+    voice = voice_for(lang, speaker)
+    try:
+        async def _run() -> None:
+            # Honor HTTPS_PROXY + SSL_CERT_FILE when present (sandbox
+            # egress proxy); on GitHub Actions neither is needed and
+            # edge-tts defaults apply.
+            proxy = env("HTTPS_PROXY") or env("https_proxy")
+            ca_file = env("SSL_CERT_FILE")
+            if ca_file and Path(ca_file).exists():
+                import ssl
+                import edge_tts.communicate as _comm
+                _comm.SSL_CTX = ssl.create_default_context(cafile=ca_file)
+            comm = edge_tts.Communicate(
+                text, voice, rate=TTS_RATE, pitch=TTS_PITCH[speaker],
+                proxy=proxy, connect_timeout=10, receive_timeout=25)
+            await comm.save(str(dest))
+        asyncio.run(_run())
+        if dest.exists() and dest.stat().st_size > 1000:
+            log.info("Line edge-tts %s (%s): %r", voice, speaker, text[:60])
+            return True
+        log.warning("edge-tts produced no audio for %r", text[:40])
+    except Exception as exc:
+        log.warning("edge-tts failed (%s)", exc)
+    return False
+
+
+def _google_line(text: str, lang: str, speaker: str, dest: Path) -> bool:
+    """LAST fallback only — Google Translate TTS is the robotic voice
+    Orlando rejected. Pitch-shift speaker "b" down so the two
+    characters still sound different."""
     try:
         resp = requests.get(
             "https://translate.google.com/translate_tts",
             params={"ie": "UTF-8", "client": "tw-ob", "tl": lang,
                     "q": text[:200]},
             headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
-        if resp.status_code == 200 and len(resp.content) > 1000:
+        if resp.status_code != 200 or len(resp.content) <= 1000:
+            log.warning("Fallback TTS -> HTTP %s", resp.status_code)
+            return False
+        if speaker == "b":
+            raw = dest.with_suffix(".raw.mp3")
+            raw.write_bytes(resp.content)
+            # Lower pitch ~15% and restore tempo.
+            run_ffmpeg(["-i", str(raw), "-af",
+                        "asetrate=44100*0.85,aresample=44100,atempo=1.176",
+                        str(dest)])
+            raw.unlink(missing_ok=True)
+        else:
             dest.write_bytes(resp.content)
-            log.info("Voiceover fallback TTS (%s): %r", lang, text[:60])
-            return True
-        log.warning("Fallback TTS -> HTTP %s", resp.status_code)
+        log.info("Line fallback TTS (%s/%s): %r", lang, speaker, text[:60])
+        return dest.exists() and dest.stat().st_size > 1000
     except Exception as exc:
-        log.warning("Fallback TTS failed (%s); scene will be silent", exc)
-    return False
+        log.warning("Fallback TTS failed (%s)", exc)
+        return False
+
+
+def synthesize_dialogue(lines: list[dict], lang: str, dest: Path,
+                        tmp: Path) -> bool:
+    """Two-character dialogue MP3: each line in its speaker's natural
+    edge-tts voice, joined with a small pause. Returns False only if
+    no line could be synthesized at all (scene then builds silent)."""
+    parts: list[Path] = []
+    for i, entry in enumerate(lines):
+        part = tmp / f"{dest.stem}-line{i}.mp3"
+        if (_edge_line(entry["line"], lang, entry["speaker"], part)
+                or _google_line(entry["line"], lang, entry["speaker"], part)):
+            parts.append(part)
+        else:
+            log.warning("Line %d lost (%s): %r",
+                        i + 1, entry["speaker"], entry["line"][:60])
+    if not parts:
+        return False
+    if len(parts) == 1:
+        dest.write_bytes(parts[0].read_bytes())
+        return True
+    # Concatenate lines with LINE_PAUSE of silence between them.
+    args: list[str] = []
+    for part in parts:
+        args += ["-i", str(part)]
+    filters, labels = [], []
+    for i in range(len(parts)):
+        filters.append(f"[{i}:a]aresample=44100[a{i}]")
+        labels.append(f"[a{i}]")
+        if i < len(parts) - 1:
+            filters.append(
+                f"anullsrc=channel_layout=stereo:sample_rate=44100,"
+                f"atrim=0:{LINE_PAUSE}[s{i}]")
+            labels.append(f"[s{i}]")
+    filters.append("".join(labels) +
+                   f"concat=n={len(labels)}:v=0:a=1[aout]")
+    run_ffmpeg([*args, "-filter_complex", ";".join(filters),
+                "-map", "[aout]", "-c:a", "libmp3lame", "-b:a", "160k",
+                str(dest)])
+    return dest.exists() and dest.stat().st_size > 1000
 
 
 def media_duration(path: Path) -> float:
@@ -561,9 +680,9 @@ def generate(item: dict, token: str | None = None) -> Path:
                 time.sleep(46)
 
             voice = tmp / f"voice{i}.mp3"
-            narration = (scene.get("narration") or "").strip()
-            have_voice = bool(narration) and synthesize_voice(
-                narration, lang, voice)
+            lines = scene_lines(scene)
+            have_voice = bool(lines) and synthesize_dialogue(
+                lines, lang, voice, tmp)
             if have_voice:
                 seconds = min(max(media_duration(voice) + 1.4,
                                   MIN_SCENE), MAX_SCENE)
@@ -573,7 +692,8 @@ def generate(item: dict, token: str | None = None) -> Path:
                 voices.append(None)
             durations.append(seconds)
             seg = tmp / f"segment{i}.mp4"
-            scene_segment(img, scene.get("caption") or narration,
+            scene_segment(img, scene.get("caption") or
+                          (lines[0]["line"] if lines else ""),
                           seconds, i, tmp, seg)
             segments.append(seg)
             log.info("Scene %d ready: %.1fs, voice=%s",
@@ -634,14 +754,17 @@ def main() -> int:
     log.info("Next prompt: %s (lang=%s, %d scenes)", item["title"], lang,
              len(scenes))
     for i, s in enumerate(scenes):
-        log.info("  scene %d caption=%r narration=%r",
-                 i + 1, s.get("caption"), s.get("narration"))
+        log.info("  scene %d caption=%r dialogue=%s",
+                 i + 1, s.get("caption"),
+                 " / ".join(f"{e['speaker']}: {e['line']}"
+                            for e in scene_lines(s)))
 
     if not args.live:
         log.info("DRY-RUN: would generate videos/%s-%s.mp4 (3 scenes, "
-                 "voice %s) and queue it. Re-run with --live.",
+                 "dialogue voices %s + %s) and queue it. "
+                 "Re-run with --live.",
                  date.today().isoformat(), slugify(item["title"]),
-                 VOICES[lang])
+                 VOICES[lang]["a"], VOICES[lang]["b"])
         return 0
 
     # No credential required: Pollinations + edge-tts are free, no key.

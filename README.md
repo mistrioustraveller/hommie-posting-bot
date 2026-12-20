@@ -210,18 +210,24 @@ GET https://image.pollinations.ai/prompt/<urlencoded prompt>?width=720&height=12
 1. Edit `prompts.json` — each entry is one story: `title`, visual
    `prompt` (English works best for the models), `overlay` text burned
    into the video, `caption` + `tags` for posting, `lang` (`es`/`en`),
-   and optionally `scenes`: 3 entries of `{prompt, narration, caption}`
+   and optionally `scenes`: 3 entries of `{prompt, caption, dialogue}`
+   where `dialogue` is a list of `{speaker: "a"|"b", line}` —
+   two characters talking, never a single narrator
    (hook / conflict / lesson). Without `scenes`, they are derived from
    the story automatically. Add stories any time; used ones are marked
    `"used": true` so they don't repeat.
 2. `.github/workflows/generate.yml` runs daily at 08:00 EST (and via
    the manual "Run workflow" button): it fetches **3 Pollinations
-   scene images**, voices each scene with **edge-tts** (free, no key;
-   `es-MX-DaliaNeural` / `en-US-AriaNeural`), and builds a ~21s
-   720×1280 MP4 with ffmpeg — varied Ken Burns motion per scene
-   (zoom-in / pan / zoom-out), crossfades, big bold animated captions
-   synced to the narration, clean voice only (no fake music). If
-   edge-tts is unavailable the video still builds, silent. The MP4
+   scene images**, voices each scene as **two-character dialogue**
+   with **edge-tts** natural voices (free, no key; ES
+   `es-MX-DaliaNeural` + `es-MX-JorgeNeural`, EN `en-US-AriaNeural` +
+   `en-US-GuyNeural`, rate +12%, per-speaker pitch, small pauses —
+   Google Translate TTS is only the last fallback, it's the robotic
+   one), and builds a ~21–27s 720×1280 MP4 with ffmpeg — varied
+   Ken Burns motion per scene (zoom-in / pan / zoom-out),
+   crossfades, big bold animated captions, clean voices only (no
+   fake music). If no TTS is available the video still builds,
+   silent. The MP4
    lands in `videos/`, gets appended to `queue.json`, and `post.yml`
    publishes it. Test locally with `python generate.py --dry-run`
    (default) or `python generate.py --self-test` (offline check).
