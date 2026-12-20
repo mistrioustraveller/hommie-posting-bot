@@ -13,7 +13,25 @@
       ],
       "title": "Mi roommate se comió mi comida otra vez | Hoboken",
       "used": true,
-      "generated_file": "videos/2026-12-19-mi-roommate-se-comi-mi-comida-otra-vez-h.mp4"
+      "lang": "es",
+      "scenes": [
+        {
+          "prompt": "Photorealistic vertical phone photo, small Hoboken apartment kitchen at night, Latina woman in her 30s opening a fridge, staring at an empty shelf holding only a labeled meal-prep lid, shocked angry expression, warm kitchen light, close-up, candid, no text",
+          "narration": "Etiqueté mi comida con mi nombre... y desapareció igual.",
+          "caption": "Se comió mi comida otra vez"
+        },
+        {
+          "prompt": "Photorealistic vertical phone photo, same Hoboken kitchen, Latina woman confronting her roommate, a man in his 20s shrugging on the couch with an empty food container beside him, tense argument, candid, wider shot, no text",
+          "narration": "Y él solo se encogió de hombros. Ni un perdón.",
+          "caption": "Ni un perdón"
+        },
+        {
+          "prompt": "Photorealistic vertical phone photo, Hoboken kitchen fridge with a small padlock on a meal container, woman looking at camera frustrated, evening light, candid, no text",
+          "narration": "¿Candado en la nevera o le cobras? Vota A o B y cuenta tu historia.",
+          "caption": "¿A candado o B le cobras?"
+        }
+      ],
+      "generated_file": "videos/2026-12-20-mi-roommate-se-comi-mi-comida-otra-vez-h.mp4"
     },
     {
       "caption": "9 days of dishes and he said 'I'll do them tomorrow' 🍽️ Jersey City. A: wash them yourself or B: put them on his bed? Vote 👇 Tell your roommate story — best ones become videos. Comment STORY or TEST. #RoommateHorrorStory #JerseyCity #Hoboken #RoommateProblems #ApartmentHunting",
@@ -27,7 +45,25 @@
         "apartment hunting"
       ],
       "title": "Roommate Left Dishes for 9 Days | Jersey City",
-      "used": false
+      "used": false,
+      "lang": "en",
+      "scenes": [
+        {
+          "prompt": "Photorealistic vertical phone photo, Jersey City apartment kitchen sink overflowing with dirty dishes and pans, young man in his 20s staring in disbelief holding a sponge, daylight, close-up, candid, no text",
+          "narration": "Nine days of dishes. Nine. And he said, I'll do them tomorrow.",
+          "caption": "9 days of dishes. NINE."
+        },
+        {
+          "prompt": "Photorealistic vertical phone photo, same Jersey City kitchen, roommate relaxing on couch playing video games while dirty dishes pile up behind him, other roommate glaring, candid wider shot, no text",
+          "narration": "Tomorrow never came. He was gaming the whole time.",
+          "caption": "Tomorrow never came"
+        },
+        {
+          "prompt": "Photorealistic vertical phone photo, stack of dirty plates on a bedroom bed, young man standing in doorway thinking, evening light, candid, no text",
+          "narration": "Wash them yourself, or put them on his bed? Vote A or B, tell your story.",
+          "caption": "A wash them or B on his bed?"
+        }
+      ]
     },
     {
       "caption": "Fui a cobrar la renta y mi llave ya no abría 🔐 Jersey City. ¿A: llamas a la policía o B: hablas con el inquilino? Vota 👇 Cuenta tu historia — las mejores se vuelven video. Comenta HISTORIA o TEST. #RoommateHorrorStory #JerseyCity #Hoboken #Inquilinos #LandlordLife",
@@ -41,7 +77,25 @@
         "landlord life"
       ],
       "title": "El inquilino cambió la cerradura sin avisar | Jersey City",
-      "used": false
+      "used": false,
+      "lang": "es",
+      "scenes": [
+        {
+          "prompt": "Photorealistic vertical phone photo, apartment building hallway in Jersey City, landlord in his 50s trying his key in a door lock that no longer fits, confused and angry, fluorescent light, close-up, candid, no text",
+          "narration": "Fui a cobrar la renta... y mi llave ya no abría.",
+          "caption": "Cambió la cerradura sin avisar"
+        },
+        {
+          "prompt": "Photorealistic vertical phone photo, same hallway, landlord knocking hard on apartment door, tenant peeking through barely open door with chain on, tense standoff, candid wider shot, no text",
+          "narration": "El inquilino cambió la cerradura y no me dijo nada.",
+          "caption": "Y no me dijo nada"
+        },
+        {
+          "prompt": "Photorealistic vertical phone photo, landlord outside apartment building at dusk looking at phone, frustrated, Jersey City street, candid, no text",
+          "narration": "¿Llamas a la policía o hablas con él? Vota A o B y cuenta tu historia.",
+          "caption": "¿A policía o B hablar?"
+        }
+      ]
     }
   ]
 }

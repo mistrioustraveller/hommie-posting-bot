@@ -209,15 +209,22 @@ GET https://image.pollinations.ai/prompt/<urlencoded prompt>?width=720&height=12
 
 1. Edit `prompts.json` — each entry is one story: `title`, visual
    `prompt` (English works best for the models), `overlay` text burned
-   into the video, `caption` + `tags` for posting. Add stories any
-   time; used ones are marked `"used": true` so they don't repeat.
+   into the video, `caption` + `tags` for posting, `lang` (`es`/`en`),
+   and optionally `scenes`: 3 entries of `{prompt, narration, caption}`
+   (hook / conflict / lesson). Without `scenes`, they are derived from
+   the story automatically. Add stories any time; used ones are marked
+   `"used": true` so they don't repeat.
 2. `.github/workflows/generate.yml` runs daily at 08:00 EST (and via
-   the manual "Run workflow" button): it fetches a Pollinations image
-   and builds the MP4 with ffmpeg slow-zoom + caption overlay. The
-   MP4 lands in `videos/`, gets appended to `queue.json`, and
-   `post.yml` publishes it. Test locally with
-   `python generate.py --dry-run` (default) or
-   `python generate.py --self-test` (offline ffmpeg check).
+   the manual "Run workflow" button): it fetches **3 Pollinations
+   scene images**, voices each scene with **edge-tts** (free, no key;
+   `es-MX-DaliaNeural` / `en-US-AriaNeural`), and builds a ~21s
+   720×1280 MP4 with ffmpeg — varied Ken Burns motion per scene
+   (zoom-in / pan / zoom-out), crossfades, big bold animated captions
+   synced to the narration, clean voice only (no fake music). If
+   edge-tts is unavailable the video still builds, silent. The MP4
+   lands in `videos/`, gets appended to `queue.json`, and `post.yml`
+   publishes it. Test locally with `python generate.py --dry-run`
+   (default) or `python generate.py --self-test` (offline check).
 3. **Optional Hugging Face fallback:** if secret `HF_TOKEN` is set
    (free token at https://huggingface.co/settings/tokens), HF
    text-to-image (`HF_IMAGE_MODEL`, default
@@ -233,10 +240,11 @@ GET https://image.pollinations.ai/prompt/<urlencoded prompt>?width=720&height=12
 per IP (about one image at a time, ~45s apart — the script retries
 patiently), output area is capped (~768×768, aspect kept; ffmpeg
 upscales to 720×1280), and images may carry a small Pollinations
-watermark even with `nologo=true`. Generated clips are short, silent,
-and visibly below Muse-made videos (no native dialogue, no lip-sync,
-weaker realism). Treat it as a free filler/backup so the channel
-never goes dark — not a replacement for Path B quality.
+watermark even with `nologo=true`, and characters may not look
+identical across the 3 scenes. Generated clips are ~21s with TTS
+voiceover (not native dialogue, no lip-sync) and visibly below
+Muse-made videos in realism. Treat it as a free filler/backup so the
+channel never goes dark — not a replacement for Path B quality.
 
 ### Path B: Muse batch creation (best quality)
 
